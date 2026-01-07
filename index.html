@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>EduStudy – Video Recommendation</title>
+<style>
+/* --- Body --- */
+body {
+  font-family: 'Segoe UI', Arial, sans-serif;
+  background: #f5f7fa; /* light gray background */
+  color: #333;
+  margin: 0;
+  padding: 0;
+}
+
+/* --- Header --- */
+header {
+  background: #3f51b5; /* professional blue */
+  color: #fff;
+  padding: 25px 0;
+  text-align: center;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+}
+
+/* --- Main Container --- */
+.container {
+  max-width: 1000px;
+  margin: 30px auto;
+  background: #ffffff;
+  padding: 30px;
+  border-radius: 10px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+}
+
+/* --- Labels and Inputs --- */
+label {
+  font-weight: bold;
+  display: block;
+  margin-top: 15px;
+}
+
+input[type=text], select {
+  width: 100%;
+  padding: 12px;
+  margin-top: 8px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  background: #fdfdfd;
+  box-sizing: border-box;
+  font-size: 14px;
+}
+
+/* --- Buttons --- */
+button {
+  background: #3f51b5;
+  color: #fff;
+  border: none;
+  cursor: pointer;
+  font-weight: bold;
+  padding: 12px;
+  margin-top: 8px;
+  border-radius: 6px;
+  transition: background 0.3s;
+}
+
+button:hover {
+  background: #303f9f;
+}
+
+/* --- Video and AI Boxes --- */
+#summaryBox, #aiAnswer {
+  margin-top: 20px;
+  padding: 15px;
+  border-left: 5px solid #3f51b5;
+  background: #f1f3fb;
+  border-radius: 8px;
+}
+
+/* --- Error Box --- */
+#errorBox {
+  margin-top: 20px;
+  color: #d32f2f;
+  font-weight: bold;
+  text-align: center;
+}
+
+/* --- Video Stats --- */
+.stat-tag {
+  display: inline-block;
+  background: #e0e0e0;
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  margin-right: 5px;
+}
+
+/* --- Quiz Section --- */
+.quiz-container {
+  margin-top: 20px;
+}
+
+.quiz-option {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: #f9f9f9;
+  border: 1px solid #ddd;
+  transition: background 0.2s;
+}
+
+.quiz-option:hover {
+  background: #e8eaf6;
+}
+
+.quiz-option input {
+  margin-right: 10px;
+}
+
+.quiz-buttons {
+  margin-top: 15px;
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+#quizResult {
+  margin-top: 12px;
+  font-weight: bold;
+}
+
+/* Responsive */
+@media(max-width: 768px){
+  .quiz-buttons {
+    flex-direction: column;
+  }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>EduStudy</h1>
+  <p>Smart Educational Video Recommendation</p>
+</header>
+
+<div class="container">
+  <!-- Topic Input -->
+  <label>Topic</label>
+  <input type="text" id="topic" placeholder="e.g. Tableau, Python, Excel">
+
+  <!-- Level -->
+  <label>Level</label>
+  <select id="level">
+    <option value="Beginner">Beginner</option>
+    <option value="Intermediate">Intermediate</option>
+    <option value="Advanced">Advanced</option>
+  </select>
+
+  <!-- Language -->
+  <label>Language</label>
+  <select id="language">
+    <option value="en">English</option>
+    <option value="hi">Hindi</option>
+    <option value="te">Telugu</option>
+  </select>
+
+  <button type="button" id="submitBtn" onclick="recommendVideo()">Recommend Best Video</button>
+
+  <div id="errorBox"></div>
+
+  <div id="summaryBox" style="display:none;">
+    <h3>Top Recommended Video:</h3>
+    <p><strong id="videoTitle"></strong></p>
+    <div id="videoStats"></div>
+    <p><em>The video has been opened in a new tab. If not, <a id="videoLink" href="#" target="_blank">click here to watch</a>.</em></p>
+  </div>
+
+  <hr>
+
+  <!-- AI Section -->
+  <h3>AI Study Assistant</h3>
+  <label>Ask a Question</label>
+  <input type="text" id="aiQuestion" placeholder="e.g. What is Python?">
+  <button type="button" onclick="askAI()">Ask AI</button>
+  <div id="aiAnswer" style="display:none;"></div>
+
+  <hr>
+
+  <!-- Quiz Section -->
+  <h3>Quick Test</h3>
+  <div class="quiz-container">
+    <h4 id="quizQuestion"></h4>
+    <div id="quizOptions"></div>
+
+    <!-- Buttons below the options -->
+    <div class="quiz-buttons">
+      <button type="button" onclick="nextQuestion()">Next Question</button>
+      <button type="button" onclick="checkAnswer()">Submit Answer</button>
+    </div>
+
+    <p id="quizResult"></p>
+  </div>
+</div>
+
+<script>
+// --- Video Recommendation ---
+async function recommendVideo() {
+  const errorBox = document.getElementById("errorBox");
+  const summaryBox = document.getElementById("summaryBox");
+  const submitBtn = document.getElementById("submitBtn");
+
+  errorBox.innerText = "";
+  summaryBox.style.display = "none";
+  submitBtn.innerText = "Searching...";
+  submitBtn.disabled = true;
+
+  const topic = document.getElementById("topic").value.trim();
+  const level = document.getElementById("level").value;
+  const langCode = document.getElementById("language").value;
+
+  if (!topic) {
+    errorBox.innerText = "Please enter a topic.";
+    submitBtn.innerText = "Recommend Best Video";
+    submitBtn.disabled = false;
+    return;
+  }
+
+  try {
+    const queryTopic = `${topic} ${level}`;
+    const url = `http://127.0.0.1:5000/get_video?topic=${encodeURIComponent(queryTopic)}&lang=${encodeURIComponent(langCode)}`;
+
+    const response = await fetch(url);
+    const data = await response.json();
+
+    if (!response.ok) {
+      errorBox.innerText = data.error || "No matching video found.";
+    } else {
+      window.open(data.video_url, "_blank");
+      document.getElementById("videoTitle").innerText = data.title;
+      document.getElementById("videoLink").href = data.video_url;
+      if(data.stats){
+        document.getElementById("videoStats").innerHTML = `
+          <span class="stat-tag">Views: ${data.stats.views.toLocaleString()}</span>
+          <span class="stat-tag">Likes: ${data.stats.likes.toLocaleString()}</span>
+        `;
+      }
+      summaryBox.style.display = "block";
+    }
+  } catch {
+    errorBox.innerText = "Unable to connect to backend.";
+  } finally {
+    submitBtn.innerText = "Recommend Best Video";
+    submitBtn.disabled = false;
+  }
+}
+
+// --- AI Section ---
+async function askAI() {
+  const question = document.getElementById("aiQuestion").value.trim();
+  const answerBox = document.getElementById("aiAnswer");
+
+  if (!question) {
+    alert("Please enter a question");
+    return;
+  }
+
+  answerBox.style.display = "block";
+  answerBox.innerHTML = "Thinking...";
+
+  try {
+    const response = await fetch("http://127.0.0.1:5000/ask_ai", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({ question })
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      answerBox.innerHTML = data.error || "AI failed.";
+    } else {
+      answerBox.innerHTML = data.answer.replace(/\n/g, "<br>");
+    }
+  } catch {
+    answerBox.innerHTML = "Unable to connect to backend.";
+  }
+}
+
+// --- Quiz Section ---
+const quizData = [
+  { question: "What is Python?", options: [ {text:"A snake", correct:false}, {text:"A programming language", correct:true}, {text:"A browser", correct:false} ] },
+  { question: "Who created Python?", options: [ {text:"Guido van Rossum", correct:true}, {text:"James Gosling", correct:false}, {text:"Dennis Ritchie", correct:false} ] },
+  { question: "Python is mainly used for?", options: [ {text:"Web Development", correct:true}, {text:"Painting", correct:false}, {text:"Driving", correct:false} ] }
+];
+
+let currentQuestion = 0;
+
+function loadQuestion() {
+  const q = quizData[currentQuestion];
+  document.getElementById("quizQuestion").innerText = q.question;
+
+  const optionsDiv = document.getElementById("quizOptions");
+  optionsDiv.innerHTML = "";
+  q.options.forEach(opt => {
+    optionsDiv.innerHTML += `
+      <div class="quiz-option">
+        <label>
+          <input type="radio" name="quiz" value="${opt.correct}">
+          ${opt.text}
+        </label>
+      </div>
+    `;
+  });
+  document.getElementById("quizResult").innerText = "";
+}
+
+function checkAnswer() {
+  const options = document.getElementsByName("quiz");
+  const result = document.getElementById("quizResult");
+  let selected = false;
+
+  for (let opt of options) {
+    if (opt.checked) {
+      selected = true;
+      const isCorrect = opt.value === "true";
+      result.innerText = isCorrect ? "✅ Correct Answer!" : "❌ Wrong Answer. Try again!";
+      result.style.color = isCorrect ? "green" : "red";
+      break;
+    }
+  }
+  if (!selected) {
+    result.innerText = "⚠️ Please select an option.";
+    result.style.color = "orange";
+  }
+}
+
+function nextQuestion() {
+  if (currentQuestion < quizData.length - 1) {
+    currentQuestion++;
+    loadQuestion();
+  } else {
+    document.getElementById("quizResult").innerText = "🎉 Quiz Completed!";
+  }
+}
+
+window.onload = loadQuestion;
+</script>
+</body>
+</html>
